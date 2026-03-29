@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ADARA Intérprete">
+<meta name="theme-color" content="#0a0a0f">
+<title>ADARA Intérprete IA</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { 
+    height: 100%; overflow-x: hidden;
+    background: #0a0a0f; color: #fff;
+    font-family: 'DM Sans', -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  body { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) 0; }
+
+  .app {
+    max-width: 500px; margin: 0 auto;
+    padding: 16px 14px 120px;
+    min-height: 100vh;
+    position: relative;
+  }
+
+  /* Ambient glow */
+  .glow {
+    position: fixed; top: -200px; right: -150px;
+    width: 500px; height: 500px;
+    border-radius: 50%;
+    pointer-events: none;
+    transition: background 0.8s;
+  }
+  .glow.es-zh { background: radial-gradient(circle, rgba(255,59,48,0.07) 0%, transparent 70%); }
+  .glow.zh-es { background: radial-gradient(circle, rgba(90,200,250,0.07) 0%, transparent 70%); }
+
+  /* Header */
+  .header { text-align: center; margin-bottom: 20px; padding-top: 8px; }
+  .header-brand { font-size: 10px; font-weight: 700; letter-spacing: 0.2em; color: rgba(255,255,255,0.25); margin-bottom: 4px; }
+  .header-title { font-size: 26px; font-weight: 700; background: linear-gradient(135deg, #fff 30%, rgba(255,255,255,0.55)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .header-sub { font-size: 12px; color: rgba(255,255,255,0.3); margin-top: 3px; }
+
+  /* Mode Switcher */
+  .mode-btn {
+    width: 100%; background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 14px; padding: 14px;
+    display: flex; align-items: center; justify-content: center; gap: 16px;
+    color: #fff; font-size: 18px; font-weight: 600;
+    font-family: inherit; cursor: pointer;
+    margin-bottom: 16px; transition: all 0.2s;
+  }
+  .mode-btn:active { transform: scale(0.98); background: rgba(255,255,255,0.07); }
+  .mode-btn .swap {
+    display: flex; align-items: center; justify-content: center;
+    width: 38px; height: 38px;
+    background: rgba(255,255,255,0.08); border-radius: 10px;
+    font-size: 18px;
+  }
+  .mode-btn .flag { font-size: 30px; }
+
+  /* Input Area */
+  .input-box {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 18px; padding: 16px;
+    margin-bottom: 16px; transition: border-color 0.3s;
+  }
+  .input-box.listening { border-color: #ff6b35; }
+  .input-label {
+    display: flex; align-items: center; gap: 8px;
+    margin-bottom: 10px;
+  }
+  .input-label span.flag { font-size: 18px; }
+  .input-label span.text {
+    font-size: 11px; font-weight: 600;
+    color: rgba(255,255,255,0.35);
+    text-transform: uppercase; letter-spacing: 0.08em;
+  }
+  .listening-badge {
+    margin-left: auto;
+    display: flex; align-items: center; gap: 6px;
+    color: #ff6b35; font-size: 11px; font-weight: 700;
+  }
+  .listening-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #ff6b35;
+    animation: pulse 1s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity:1; transform:scale(1); }
+    50% { opacity:0.4; transform:scale(1.3); }
+  }
+
+  textarea {
+    width: 100%; background: transparent;
+    border: none; outline: none; resize: none;
+    color: #fff; font-size: 18px; line-height: 1.5;
+    font-family: inherit; min-height: 70px;
+  }
+  textarea.zh-input { font-family: 'Noto Sans SC', 'DM Sans', sans-serif; }
+  textarea::placeholder { color: rgba(255,255,255,0.2); }
+
+  .btn-row { display: flex; gap: 10px; margin-top: 12px; }
+  .btn-mic, .btn-send {
+    flex: 1; padding: 15px 10px;
+    border-radius: 14px; border: 1px solid;
+    font-size: 15px; font-weight: 600;
+    font-family: inherit; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    color: #fff; transition: all 0.15s;
+  }
+  .btn-mic:active, .btn-send:active { transform: scale(0.97); }
+  .btn-mic {
+    background: rgba(255,255,255,0.06);
+    border-color: rgba(255,255,255,0.12);
+  }
+  .btn-mic.active {
+    background: linear-gradient(135deg, #ff6b35, #ff3b30);
+    border-color: #ff6b35;
+  }
+  .btn-send {
+    background: rgba(255,255,255,0.04);
+    border-color: rgba(255,255,255,0.08);
+    opacity: 0.35;
+  }
+  .btn-send.ready {
+    background: linear-gradient(135deg, #30d158, #34c759);
+    border-color: #30d158;
+    opacity: 1;
+  }
+  .btn-icon { font-size: 22px; }
+
+  /* Loading */
+  .loading { text-align: center; padding: 36px 0; color: rgba(255,255,255,0.4); font-size: 14px; }
+  .spinner {
+    width: 36px; height: 36px; margin: 0 auto 14px;
+    border: 3px solid rgba(255,255,255,0.1);
+    border-top-color: #ff6b35;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Error */
+  .error-msg {
+    background: rgba(255,59,48,0.1); border: 1px solid rgba(255,59,48,0.25);
+    border-radius: 14px; padding: 14px; text-align: center;
+    color: #ff6b6b; font-size: 13px; margin-bottom: 16px;
+  }
+
+  /* Translation Cards */
+  .cards { display: flex; flex-direction: column; gap: 10px; }
+  .card {
+    border-radius: 16px; padding: 18px 20px;
+    border: 1px solid rgba(255,255,255,0.08);
+    background: rgba(255,255,255,0.03);
+    transition: all 0.3s;
+  }
+  .card.primary {
+    padding: 22px 22px;
+  }
+  .card.primary.accent-red { background: linear-gradient(135deg, rgba(255,59,48,0.1), rgba(255,59,48,0.03)); border-color: rgba(255,59,48,0.25); }
+  .card.primary.accent-blue { background: linear-gradient(135deg, rgba(90,200,250,0.1), rgba(90,200,250,0.03)); border-color: rgba(90,200,250,0.25); }
+  .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .card-lang { display: flex; align-items: center; gap: 8px; }
+  .card-lang .flag { font-size: 22px; }
+  .card.primary .card-lang .flag { font-size: 28px; }
+  .card-lang .label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; }
+  .card-lang .label.red { color: #ff3b30; }
+  .card-lang .label.blue { color: #5AC8FA; }
+  .card-lang .label.amber { color: #ff9f0a; }
+  .card-lang .label.muted { color: rgba(255,255,255,0.35); }
+
+  .card-text {
+    font-size: 19px; line-height: 1.5; color: #fff;
+    font-weight: 400;
+  }
+  .card.primary .card-text { font-size: 24px; font-weight: 500; }
+  .card-text.zh { font-family: 'Noto Sans SC', 'DM Sans', sans-serif; }
+
+  /* Play button */
+  .play-btn {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 10px; padding: 8px 14px;
+    color: #fff; font-size: 14px;
+    font-family: inherit; cursor: pointer;
+    display: flex; align-items: center; gap: 6px;
+    transition: all 0.15s;
+  }
+  .play-btn:active { transform: scale(0.95); }
+  .play-btn.playing { background: #ff6b35; border-color: #ff6b35; }
+  .play-btn.large {
+    border-radius: 14px; padding: 14px 22px;
+    font-size: 16px; font-weight: 600;
+  }
+  .play-btn .icon { font-size: 18px; }
+  .play-btn.large .icon { font-size: 22px; }
+
+  /* History */
+  .history-section { margin-top: 32px; }
+  .history-label {
+    font-size: 11px; font-weight: 600;
+    color: rgba(255,255,255,0.2);
+    text-transform: uppercase; letter-spacing: 0.1em;
+    margin-bottom: 10px; padding-left: 4px;
+  }
+  .history-item {
+    width: 100%; text-align: left;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 12px; padding: 12px 14px;
+    color: #fff; font-family: inherit;
+    cursor: pointer; margin-bottom: 6px;
+    transition: all 0.15s;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .history-item:active { background: rgba(255,255,255,0.06); }
+  .history-text { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 75vw; }
+  .history-mode { font-size: 11px; color: rgba(255,255,255,0.25); margin-top: 2px; }
+  .history-arrow { font-size: 14px; opacity: 0.2; }
+
+  /* No speech support fallback */
+  .no-speech-note {
+    font-size: 11px; color: rgba(255,255,255,0.3);
+    text-align: center; margin-top: 8px;
+  }
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+  <div class="glow es-zh" id="glow"></div>
+
+  <div class="header">
+    <div class="header-brand">ADARA GROUP</div>
+    <div class="header-title">Intérprete IA</div>
+    <div class="header-sub">Traducción inteligente para reuniones</div>
+  </div>
+
+  <!-- Mode Switch -->
+  <button class="mode-btn" id="modeBtn" onclick="switchMode()">
+    <span class="flag" id="flagFrom">🇦🇷</span>
+    <span class="swap">⇄</span>
+    <span class="flag" id="flagTo">🇨🇳</span>
+  </button>
+
+  <!-- Input -->
+  <div class="input-box" id="inputBox">
+    <div class="input-label">
+      <span class="flag" id="inputFlag">🇦🇷</span>
+      <span class="text" id="inputLabel">Hablá en español</span>
+      <div class="listening-badge" id="listeningBadge" style="display:none">
+        <span class="listening-dot"></span> ESCUCHANDO
+      </div>
+    </div>
+    <textarea id="inputText" rows="3" placeholder="Escribí o dictá lo que querés decir..."></textarea>
+    <div class="btn-row">
+      <button class="btn-mic" id="micBtn" onclick="toggleMic()">
+        <span class="btn-icon">🎤</span> Micrófono
+      </button>
+      <button class="btn-send" id="sendBtn" onclick="doTranslate()">
+        <span class="btn-icon">→</span> Traducir
+      </button>
+    </div>
+    <div class="no-speech-note" id="noSpeechNote" style="display:none">
+      Tu navegador no soporta dictado por voz. Escribí el texto manualmente.
+    </div>
+  </div>
+
+  <!-- Loading -->
+  <div class="loading" id="loading" style="display:none">
+    <div class="spinner"></div>
+    Interpretando tu mensaje...
+  </div>
+
+  <!-- Error -->
+  <div class="error-msg" id="errorMsg" style="display:none"></div>
+
+  <!-- Results -->
+  <div class="cards" id="results" style="display:none"></div>
+
+  <!-- History -->
+  <div class="history-section" id="historySection" style="display:none">
+    <div class="history-label">Historial reciente</div>
+    <div id="historyList"></div>
+  </div>
+</div>
+
+<script>
+// ========== STATE ==========
+let mode = "ES_TO_ZH"; // or "ZH_TO_ES"
+let isListening = false;
+let recognition = null;
+let history = [];
+
+const SYSTEM_ES = `Sos un intérprete profesional de negocios especializado en comercio internacional, importación/exportación, electrónica, productos de consumo y reuniones comerciales. Tu trabajo NO es traducir literalmente, sino entender la IDEA que el usuario quiere comunicar y reformularla de manera clara y profesional.
+
+INSTRUCCIONES:
+1. El usuario va a hablar en español argentino informal. Muchas veces va a decir frases incompletas, usar lunfardo o jerga técnica mal expresada.
+2. Vos tenés que:
+   - Entender la idea detrás de lo que dice
+   - Reformular en español claro y profesional (manteniendo el sentido original)
+   - Traducir al inglés de negocios profesional
+   - Traducir al chino mandarín simplificado profesional
+
+IMPORTANTE: 
+- NO traduzcas literalmente. Interpretá la intención.
+- Si el usuario dice algo técnico de importación/comercio/electrónica, usá la terminología correcta en cada idioma.
+- Las traducciones deben sonar naturales en cada idioma, como si un nativo profesional las dijera.
+
+Respondé ÚNICAMENTE con JSON válido, sin markdown ni texto adicional:
+{"es":"texto en español reformulado","en":"English translation","zh":"中文翻译"}`;
+
+const SYSTEM_ZH = `You are a professional business interpreter specialized in international trade, import/export, electronics, consumer products and commercial meetings. Your job is NOT to translate literally, but to understand the IDEA the user wants to communicate and reformulate it clearly and professionally.
+
+INSTRUCTIONS:
+1. The user will speak in Mandarin Chinese. They may use incomplete phrases, technical jargon, or informal expressions.
+2. You must:
+   - Understand the idea behind what they say
+   - Reformulate in clear, professional Mandarin Chinese (keeping the original meaning)
+   - Translate to professional business English
+   - Translate to Latin American Spanish (Argentine style, but professional)
+
+IMPORTANT:
+- Do NOT translate literally. Interpret the intention.
+- If the user says something technical about import/trade/electronics, use the correct terminology in each language.
+- Translations should sound natural in each language, as if a professional native speaker said them.
+
+Respond ONLY with valid JSON, no markdown or additional text:
+{"zh":"改写的中文","en":"English translation","es":"traducción al español"}`;
+
+// ========== ELEMENTS ==========
+const $ = id => document.getElementById(id);
+
+// ========== SPEECH RECOGNITION ==========
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SpeechRecognition) {
+  $('micBtn').style.display = 'none';
+  $('noSpeechNote').style.display = 'block';
+}
+
+function toggleMic() {
+  if (!SpeechRecognition) return;
+  if (isListening) {
+    stopListening();
+  } else {
+    startListening();
+  }
+}
+
+function startListening() {
+  recognition = new SpeechRecognition();
+  recognition.lang = mode === "ES_TO_ZH" ? "es-AR" : "zh-CN";
+  recognition.interimResults = true;
+  recognition.continuous = true;
+
+  recognition.onresult = (e) => {
+    let text = "";
+    for (let i = 0; i < e.results.length; i++) {
+      text += e.results[i][0].transcript;
+    }
+    $('inputText').value = text;
+    updateSendBtn();
+  };
+  recognition.onerror = () => stopListening();
+  recognition.onend = () => {
+    if (isListening) {
+      // Auto-restart if still in listening mode (browser may stop after silence)
+      try { recognition.start(); } catch(e) { stopListening(); }
+    }
+  };
+
+  recognition.start();
+  isListening = true;
+  $('inputText').value = '';
+  $('results').style.display = 'none';
+  $('micBtn').classList.add('active');
+  $('micBtn').innerHTML = '<span class="btn-icon">⏹</span> Parar';
+  $('listeningBadge').style.display = 'flex';
+  $('inputBox').classList.add('listening');
+  updateSendBtn();
+}
+
+function stopListening() {
+  isListening = false;
+  if (recognition) { try { recognition.stop(); } catch(e) {} }
+  $('micBtn').classList.remove('active');
+  $('micBtn').innerHTML = '<span class="btn-icon">🎤</span> Micrófono';
+  $('listeningBadge').style.display = 'none';
+  $('inputBox').classList.remove('listening');
+}
+
+// ========== TTS ==========
+function speakText(text, lang) {
+  if (!window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(text);
+  if (lang === 'es') utter.lang = 'es-AR';
+  else if (lang === 'en') utter.lang = 'en-US';
+  else if (lang === 'zh') utter.lang = 'zh-CN';
+  utter.rate = 0.85;
+
+  // Find the button that triggered this and toggle style
+  const btns = document.querySelectorAll('.play-btn');
+  btns.forEach(b => b.classList.remove('playing'));
+  event && event.currentTarget && event.currentTarget.classList.add('playing');
+  utter.onend = () => btns.forEach(b => b.classList.remove('playing'));
+  utter.onerror = () => btns.forEach(b => b.classList.remove('playing'));
+
+  window.speechSynthesis.speak(utter);
+}
+
+// ========== MODE ==========
+function switchMode() {
+  mode = mode === "ES_TO_ZH" ? "ZH_TO_ES" : "ES_TO_ZH";
+  if (isListening) stopListening();
+  $('inputText').value = '';
+  $('results').style.display = 'none';
+  $('errorMsg').style.display = 'none';
+  updateUI();
+  updateSendBtn();
+}
+
+function updateUI() {
+  if (mode === "ES_TO_ZH") {
+    $('flagFrom').textContent = '🇦🇷';
+    $('flagTo').textContent = '🇨🇳';
+    $('inputFlag').textContent = '🇦🇷';
+    $('inputLabel').textContent = 'Hablá en español';
+    $('inputText').placeholder = 'Escribí o dictá lo que querés decir...';
+    $('inputText').classList.remove('zh-input');
+    $('glow').className = 'glow es-zh';
+  } else {
+    $('flagFrom').textContent = '🇨🇳';
+    $('flagTo').textContent = '🇦🇷';
+    $('inputFlag').textContent = '🇨🇳';
+    $('inputLabel').textContent = '说中文 (Hablá en chino)';
+    $('inputText').placeholder = '输入或说出你想说的话...';
+    $('inputText').classList.add('zh-input');
+    $('glow').className = 'glow zh-es';
+  }
+}
+
+function updateSendBtn() {
+  const hasText = $('inputText').value.trim().length > 0;
+  $('sendBtn').classList.toggle('ready', hasText);
+}
+$('inputText').addEventListener('input', updateSendBtn);
+
+// ========== TRANSLATE ==========
+async function doTranslate() {
+  const text = $('inputText').value.trim();
+  if (!text) return;
+  if (isListening) stopListening();
+
+  $('loading').style.display = 'block';
+  $('results').style.display = 'none';
+  $('errorMsg').style.display = 'none';
+
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-20250514",
+        max_tokens: 1000,
+        system: mode === "ES_TO_ZH" ? SYSTEM_ES : SYSTEM_ZH,
+        messages: [{ role: "user", content: text }],
+      }),
+    });
+
+    if (!res.ok) throw new Error("API " + res.status);
+    const data = await res.json();
+    const raw = (data.content || []).find(b => b.type === "text");
+    if (!raw) throw new Error("No response");
+    const clean = raw.text.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(clean);
+    showResult(parsed, text);
+  } catch (err) {
+    console.error(err);
+    $('errorMsg').textContent = '⚠ Error de conexión. Verificá tu internet/VPN.';
+    $('errorMsg').style.display = 'block';
+  } finally {
+    $('loading').style.display = 'none';
+  }
+}
+
+function showResult(result, inputText) {
+  // Add to history
+  history.unshift({ input: inputText, result, mode, time: Date.now() });
+  if (history.length > 20) history.pop();
+  renderHistory();
+
+  // Determine card order: primary (target), english, reformulated (source)
+  let primaryLang, primaryFlag, primaryLabel, primaryAccent, primaryLabelClass;
+  let reformLang, reformFlag, reformLabel;
+
+  if (mode === "ES_TO_ZH") {
+    primaryLang = "zh"; primaryFlag = "🇨🇳"; primaryLabel = "Chino Mandarín";
+    primaryAccent = "accent-red"; primaryLabelClass = "red";
+    reformLang = "es"; reformFlag = "🇦🇷"; reformLabel = "Español (reformulado)";
+  } else {
+    primaryLang = "es"; primaryFlag = "🇦🇷"; primaryLabel = "Español";
+    primaryAccent = "accent-blue"; primaryLabelClass = "blue";
+    reformLang = "zh"; reformFlag = "🇨🇳"; reformLabel = "中文 (改写)";
+  }
+
+  const isZh = (lang) => lang === 'zh' ? ' zh' : '';
+
+  $('results').innerHTML = `
+    <!-- PRIMARY: target language, big card -->
+    <div class="card primary ${primaryAccent}">
+      <div class="card-header">
+        <div class="card-lang">
+          <span class="flag">${primaryFlag}</span>
+          <span class="label ${primaryLabelClass}">${primaryLabel}</span>
+        </div>
+        <button class="play-btn large" onclick="speakText('${esc(result[primaryLang])}','${primaryLang}')">
+          <span class="icon">▶</span> Reproducir
+        </button>
+      </div>
+      <div class="card-text${isZh(primaryLang)}">${he(result[primaryLang])}</div>
+    </div>
+
+    <!-- ENGLISH bridge -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-lang">
+          <span class="flag">🇺🇸</span>
+          <span class="label amber">English</span>
+        </div>
+        <button class="play-btn" onclick="speakText('${esc(result.en)}','en')">
+          <span class="icon">▶</span>
+        </button>
+      </div>
+      <div class="card-text">${he(result.en)}</div>
+    </div>
+
+    <!-- REFORMULATED source -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-lang">
+          <span class="flag">${reformFlag}</span>
+          <span class="label muted">${reformLabel}</span>
+        </div>
+        <button class="play-btn" onclick="speakText('${esc(result[reformLang])}','${reformLang}')">
+          <span class="icon">▶</span>
+        </button>
+      </div>
+      <div class="card-text${isZh(reformLang)}">${he(result[reformLang])}</div>
+    </div>
+  `;
+  $('results').style.display = 'flex';
+  $('results').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+// Escape for inline JS strings
+function esc(s) { return (s||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\n/g,' '); }
+// HTML escape
+function he(s) { const d=document.createElement('div'); d.textContent=s||''; return d.innerHTML; }
+
+// ========== HISTORY ==========
+function renderHistory() {
+  if (history.length === 0) { $('historySection').style.display = 'none'; return; }
+  $('historySection').style.display = 'block';
+  const icons = { ES_TO_ZH: '🇦🇷 → 🇨🇳', ZH_TO_ES: '🇨🇳 → 🇦🇷' };
+  $('historyList').innerHTML = history.map((h, i) => `
+    <button class="history-item" onclick="loadHistory(${i})">
+      <div>
+        <div class="history-text">${he(h.input)}</div>
+        <div class="history-mode">${icons[h.mode]}</div>
+      </div>
+      <span class="history-arrow">→</span>
+    </button>
+  `).join('');
+}
+
+function loadHistory(i) {
+  const h = history[i];
+  if (h.mode !== mode) { mode = h.mode; updateUI(); }
+  $('inputText').value = h.input;
+  updateSendBtn();
+  showResult(h.result, h.input);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ========== INIT ==========
+updateUI();
+updateSendBtn();
+</script>
+</body>
+</html>
